@@ -30,11 +30,43 @@ Every LP add and burn is a public transaction you can check on-chain.
 ## Repo layout
 
 ```
-README.md     this file
-index.html    the website (one static page, no build step)
+README.md         this file
+index.html        the website (one static page, no build step)
+keeper/index.ts   the auto-LP keeper
 ```
 
-The keeper (`keeper/`) is not built yet.
+## Run the keeper
+
+Needs Node 23.6+ (runs the `.ts` file directly).
+
+```bash
+cd keeper && npm install --legacy-peer-deps
+```
+
+Dry run: watches the pool and logs what it would add. No keys needed, nothing is sent.
+
+```bash
+POOL=POOL_ADDRESS RPC_URL=https://api.mainnet-beta.solana.com node index.ts
+```
+
+Send for real on devnet with a test keypair that holds devnet SOL and the token:
+
+```bash
+POOL=DEVNET_POOL KEEPER_KEYPAIR=./test.keypair.json SEND=1 node index.ts
+```
+
+| Env              | Default  | Meaning                                                   |
+| ---------------- | -------- | --------------------------------------------------------- |
+| `POOL`           | required | PumpSwap pool address                                     |
+| `RPC_URL`        | devnet   | Solana RPC                                                |
+| `LP_RATIO`       | `0.1`    | share of each buy's SOL to add as liquidity               |
+| `SLIPPAGE`       | `1`      | percent                                                   |
+| `KEEPER_KEYPAIR` | none     | treasury keypair JSON (needs SOL + token)                 |
+| `SEND`           | off      | `1` to actually send                                      |
+| `ALLOW_MAINNET`  | off      | `SEND=1` refuses to run off devnet unless this is `1`     |
+
+Per buy, one transaction deposits `LP_RATIO × buy SOL` plus the matching token amount, then burns
+exactly the LP tokens it got. The keeper ignores its own transactions and handles buys one at a time.
 
 ## Run the site locally
 
