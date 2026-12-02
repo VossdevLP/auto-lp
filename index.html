@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$TOKEN — auto-LP on every buy</title>
+<style>
+  :root { --bg:#0b0d10; --fg:#e8eaed; --mut:#8a9099; --acc:#14f195; --line:#1f242b; }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--bg); color:var(--fg); font:16px/1.6 ui-sans-serif,system-ui,sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:72px 24px; }
+  h1 { font-size:44px; line-height:1.1; letter-spacing:-.02em; }
+  h1 span { color:var(--acc); }
+  h2 { font-size:20px; margin:56px 0 16px; }
+  p, li { color:var(--mut); }
+  .lead { font-size:19px; margin-top:16px; }
+  ol { padding-left:20px; display:grid; gap:12px; }
+  li b { color:var(--fg); }
+  code { font:14px ui-monospace,monospace; color:var(--fg); background:var(--line); padding:2px 6px; border-radius:4px; word-break:break-all; }
+  table { width:100%; border-collapse:collapse; }
+  td { padding:10px 0; border-bottom:1px solid var(--line); }
+  td:first-child { color:var(--mut); width:110px; }
+  .links { display:flex; gap:12px; margin-top:28px; flex-wrap:wrap; }
+  .links a { color:var(--bg); background:var(--acc); padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:600; }
+  .links a + a { background:none; color:var(--fg); border:1px solid var(--line); }
+  footer { margin-top:72px; font-size:13px; color:var(--mut); }
+</style>
+</head>
+<body>
+<main>
+  <h1>$TOKEN<br><span>Every buy deepens the pool.</span></h1>
+  <p class="lead">Launched on pump.fun. After it graduates to PumpSwap, each buy triggers a matching liquidity add, and the LP tokens are burned.</p>
+  <div class="links">
+    <a href="https://pump.fun/coin/MINT_ADDRESS">Trade</a>
+    <a href="https://github.com/OWNER/REPO">GitHub</a>
+  </div>
+
+  <h2>How it works</h2>
+  <ol>
+    <li><b>Launch.</b> The token trades on the pump.fun bonding curve.</li>
+    <li><b>Migration.</b> When the curve completes, liquidity moves into a PumpSwap pool.</li>
+    <li><b>Auto-LP.</b> A keeper watches the pool. For every buy it adds a matching share of token + SOL liquidity from the treasury.</li>
+    <li><b>Burn.</b> The LP tokens from each add are burned, so that liquidity can't be removed.</li>
+    <li><b>Funding.</b> The treasury is refilled from the PumpSwap creator fee on this pool.</li>
+  </ol>
+  <p style="margin-top:16px">PumpSwap has no per-swap hook, so the add happens a few seconds after each buy in its own transaction. Every add and burn is public on-chain.</p>
+
+  <h2>Addresses</h2>
+  <table>
+    <tr><td>Mint</td><td><code>MINT_ADDRESS</code></td></tr>
+    <tr><td>Pool</td><td><code>POOL_ADDRESS</code></td></tr>
+    <tr><td>Treasury</td><td><code>TREASURY</code></td></tr>
+  </table>
+
+  <footer>Not financial advice. Tokens are risky and can go to zero.</footer>
+</main>
+</body>
+</html>
