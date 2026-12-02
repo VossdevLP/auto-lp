@@ -13,7 +13,8 @@ adds liquidity back to that pool. The pool gets deeper as people trade.
    - reads the buy size from the transaction,
    - adds a matching share of liquidity (token + SOL) from the project treasury,
    - burns the LP tokens it receives, so that liquidity can't be pulled.
-4. **Funding:** the treasury is refilled from the PumpSwap creator fee on this pool.
+4. **Funding:** the keeper collects the pool's PumpSwap creator fee into the treasury every few minutes.
+   This only works if the treasury wallet is the wallet that created the token on pump.fun.
 
 PumpSwap is a standard AMM and has no hook into individual swaps, so the "on every buy" step is
 done off-chain by the keeper, a few seconds after each buy, not inside the buy transaction itself.
@@ -66,6 +67,7 @@ POOL=DEVNET_POOL KEEPER_KEYPAIR=./test.keypair.json SEND=1 node index.ts
 | `ALLOW_MAINNET`  | off      | `SEND=1` refuses to run off devnet unless this is `1`     |
 | `POLL_SECONDS`   | `30`     | how often to check for buys the live feed missed          |
 | `STATE_FILE`     | auto     | where progress is saved (one file per pool, dry-run separate) |
+| `COLLECT_MINUTES`| `10`     | how often to collect the creator fee into the treasury (`0` = off) |
 
 Per buy, one transaction deposits `LP_RATIO × buy SOL` plus the matching token amount, then burns
 exactly the LP tokens it got. The keeper ignores its own transactions and handles buys one at a time.
@@ -74,6 +76,12 @@ exactly the LP tokens it got. The keeper ignores its own transactions and handle
 since the last one it covered. That catches buys missed by a dropped connection or while the keeper was
 stopped. Progress is saved to `STATE_FILE`, so a restart continues where it left off and never handles
 a buy twice. The first run starts from "now" and doesn't replay the pool's history.
+
+**Creator fee.** Every `COLLECT_MINUTES` the keeper reads the creator fee still owed on the pool
+(the part not yet moved out of the pool, plus the creator's vault) and logs it. With `SEND=1`, and only
+if the treasury is the pool's coin creator, it moves the fee from the pool to the vault and pays it out
+to the treasury as SOL, in one transaction. If the creator is a different wallet, or a holder-rewards
+or fee-sharing account, it just logs that it can't collect.
 
 **Use a paid RPC** (Helius, Triton, QuickNode, …) for `RPC_URL`. The public endpoint rate-limits hard:
 catching up works but is slow, and a buy whose deposit fails (for example on a rate limit) is logged

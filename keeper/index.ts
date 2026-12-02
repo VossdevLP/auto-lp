@@ -45,6 +45,27 @@ const poll = async () => {
 await poll();
 setInterval(poll, POLL_SECONDS * 1000);
 
+// Refill the treasury from the pool's creator fee. Goes through the same queue as deposits.
+const COLLECT_MINUTES = Number(env.COLLECT_MINUTES ?? "10"); // 0 = off
+const collect = () => { queue = queue.then(collectFees).catch((e) => console.error("fee collection failed:", e.message ?? e)); };
+if (COLLECT_MINUTES > 0) { collect(); setInterval(collect, COLLECT_MINUTES * 60_000); }
+
+async function collectFees() {
+  const pool = await sdk.fetchPool(POOL);
+  const vault = await sdk.getCoinCreatorVaultBalance(pool.coinCreator, pool.quoteMint);
+  const pending = pool.creatorFees.add(vault);
+  const ours = pool.coinCreator.equals(treasury);
+  console.log(`creator fees for ${pool.coinCreator.toBase58()}: ${sol(pending)} SOL (${sol(pool.creatorFees)} in pool, ${sol(vault)} in vault)` +
+    (ours ? "" : " | not the treasury, so the keeper can't collect them"));
+  if (!SEND || !keeper || !ours || pending.isZero()) return;
+
+  const ixs = [];
+  if (!pool.creatorFees.isZero()) ixs.push(await sdk.sweepCreatorFeeInstruction(POOL, keeper.publicKey)); // pool -> vault
+  const state = await sdk.collectCoinCreatorFeeSolanaState(keeper.publicKey, undefined, pool.quoteMint);
+  ixs.push(...(await PUMP_AMM_SDK.collectCoinCreatorFee(state, keeper.publicKey))); // vault -> treasury (unwrapped to SOL)
+  console.log(`  collected: ${await sendAndConfirmTransaction(connection, new Transaction().add(...ixs), [keeper])}`);
+}
+
 async function catchUp() {
   if (!cursor) { // first run: start from now, don't replay the pool's history
     cursor = (await connection.getSignaturesForAddress(POOL, { limit: 1 }))[0]?.signature;
