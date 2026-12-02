@@ -1,0 +1,20 @@
+[Unit]
+Description=auto-lp keeper (adds liquidity on every PumpSwap buy)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=keeper
+WorkingDirectory=/home/keeper/auto-lp/keeper
+EnvironmentFile=/etc/auto-lp-keeper.env
+ExecStart=/usr/bin/node --no-warnings index.ts
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/keeper/auto-lp/keeper
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

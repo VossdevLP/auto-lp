@@ -6,6 +6,7 @@ import { createBurnInstruction, TOKEN_2022_PROGRAM_ID } from "@solana/spl-token"
 import { BorshCoder, EventParser } from "@coral-xyz/anchor";
 import { OnlinePumpAmmSdk, PUMP_AMM_SDK, PUMP_AMM_PROGRAM_ID, pumpAmmJson } from "@pump-fun/pump-swap-sdk";
 import BN from "bn.js";
+import bs58 from "bs58";
 
 const env = process.env;
 const RPC_URL = env.RPC_URL ?? "https://api.devnet.solana.com";
@@ -16,8 +17,10 @@ const SEND = env.SEND === "1";
 
 if (SEND && !RPC_URL.includes("devnet") && env.ALLOW_MAINNET !== "1") die("SEND=1 only runs on devnet (set ALLOW_MAINNET=1 to override)");
 const keeper = env.KEEPER_KEYPAIR
-  ? Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(env.KEEPER_KEYPAIR, "utf8"))))
-  : SEND ? die("SEND=1 needs KEEPER_KEYPAIR (path to a keypair JSON)") : null;
+  ? Keypair.fromSecretKey(readKey(readFileSync(env.KEEPER_KEYPAIR, "utf8").trim()))
+  : SEND ? die("SEND=1 needs KEEPER_KEYPAIR (path to a key file)") : null;
+// Key file: Solana CLI JSON array, or the base58 string a wallet like Phantom exports.
+function readKey(text: string) { return text.startsWith("[") ? Uint8Array.from(JSON.parse(text)) : bs58.decode(text); }
 const treasury = keeper?.publicKey ?? Keypair.generate().publicKey; // dry-run: any pubkey works for quoting
 
 const connection = new Connection(RPC_URL, "confirmed");

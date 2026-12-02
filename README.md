@@ -34,6 +34,8 @@ Every LP add and burn is a public transaction you can check on-chain.
 README.md         this file
 index.html        the website (one static page, no build step)
 keeper/index.ts   the auto-LP keeper
+keeper/deploy/    systemd service + config example for a server
+DEPLOY.md         how to run the keeper 24/7 on a server
 ```
 
 ## Run the keeper
@@ -62,7 +64,7 @@ POOL=DEVNET_POOL KEEPER_KEYPAIR=./test.keypair.json SEND=1 node index.ts
 | `RPC_URL`        | devnet   | Solana RPC                                                |
 | `LP_RATIO`       | `0.1`    | share of each buy's SOL to add as liquidity               |
 | `SLIPPAGE`       | `1`      | percent                                                   |
-| `KEEPER_KEYPAIR` | none     | treasury keypair JSON (needs SOL + token)                 |
+| `KEEPER_KEYPAIR` | none     | treasury key file: JSON array or base58 (needs SOL + token) |
 | `SEND`           | off      | `1` to actually send                                      |
 | `ALLOW_MAINNET`  | off      | `SEND=1` refuses to run off devnet unless this is `1`     |
 | `POLL_SECONDS`   | `30`     | how often to check for buys the live feed missed          |
@@ -82,6 +84,8 @@ a buy twice. The first run starts from "now" and doesn't replay the pool's histo
 if the treasury is the pool's coin creator, it moves the fee from the pool to the vault and pays it out
 to the treasury as SOL, in one transaction. If the creator is a different wallet, or a holder-rewards
 or fee-sharing account, it just logs that it can't collect.
+
+**Running it 24/7:** see [DEPLOY.md](DEPLOY.md).
 
 **Use a paid RPC** (Helius, Triton, QuickNode, …) for `RPC_URL`. The public endpoint rate-limits hard:
 catching up works but is slow, and a buy whose deposit fails (for example on a rate limit) is logged
