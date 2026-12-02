@@ -102,7 +102,8 @@ cd keeper && node devnet-test.ts setup
 ```
 
 `setup` prints the treasury address if it has no SOL. Devnet's RPC airdrop is closed, so fund it with
-2 devnet SOL at https://faucet.solana.com and run `setup` again. It creates a test token and a PumpSwap pool.
+0.5 devnet SOL from any devnet faucet (faucet.solana.com, or the Helius, QuickNode or Alchemy
+dashboards) and run `setup` again. It creates a test token and a PumpSwap pool.
 Then, in one terminal:
 
 ```bash
