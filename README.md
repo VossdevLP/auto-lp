@@ -64,9 +64,21 @@ POOL=DEVNET_POOL KEEPER_KEYPAIR=./test.keypair.json SEND=1 node index.ts
 | `KEEPER_KEYPAIR` | none     | treasury keypair JSON (needs SOL + token)                 |
 | `SEND`           | off      | `1` to actually send                                      |
 | `ALLOW_MAINNET`  | off      | `SEND=1` refuses to run off devnet unless this is `1`     |
+| `POLL_SECONDS`   | `30`     | how often to check for buys the live feed missed          |
+| `STATE_FILE`     | auto     | where progress is saved (one file per pool, dry-run separate) |
 
 Per buy, one transaction deposits `LP_RATIO × buy SOL` plus the matching token amount, then burns
 exactly the LP tokens it got. The keeper ignores its own transactions and handles buys one at a time.
+
+**Missed buys.** The keeper listens live, and every `POLL_SECONDS` it also lists the pool's transactions
+since the last one it covered. That catches buys missed by a dropped connection or while the keeper was
+stopped. Progress is saved to `STATE_FILE`, so a restart continues where it left off and never handles
+a buy twice. The first run starts from "now" and doesn't replay the pool's history.
+
+**Use a paid RPC** (Helius, Triton, QuickNode, …) for `RPC_URL`. The public endpoint rate-limits hard:
+catching up works but is slow, and a buy whose deposit fails (for example on a rate limit) is logged
+as `failed` and not retried. It isn't retried because a timed-out send may still have landed, and a
+retry could deposit twice.
 
 ### Devnet test (not run yet)
 

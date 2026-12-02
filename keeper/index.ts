@@ -1,6 +1,6 @@
 // Auto-LP keeper: on every buy in a PumpSwap pool, add liquidity from the treasury and burn the LP.
 // Dry-run by default. Sending needs KEEPER_KEYPAIR + SEND=1, and only on devnet unless ALLOW_MAINNET=1.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Connection, Keypair, PublicKey, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 import { createBurnInstruction, TOKEN_2022_PROGRAM_ID } from "@solana/spl-token";
 import { BorshCoder, EventParser } from "@coral-xyz/anchor";
@@ -23,14 +23,61 @@ const treasury = keeper?.publicKey ?? Keypair.generate().publicKey; // dry-run: 
 const connection = new Connection(RPC_URL, "confirmed");
 const sdk = new OnlinePumpAmmSdk(connection);
 const parser = new EventParser(PUMP_AMM_PROGRAM_ID, new BorshCoder(pumpAmmJson as any));
-const seen = new Set<string>();
+// Saved between runs: `cursor` = newest pool tx the catch-up poll has covered, `seen` = txs already handled.
+const STATE_FILE = env.STATE_FILE ?? `.keeper-state-${POOL.toBase58()}${SEND ? "" : "-dryrun"}.json`;
+const POLL_SECONDS = Number(env.POLL_SECONDS ?? "30");
+const saved = existsSync(STATE_FILE) ? JSON.parse(readFileSync(STATE_FILE, "utf8")) : {};
+let cursor: string | undefined = saved.cursor;
+const seen = new Set<string>(saved.seen ?? []);
 let queue = Promise.resolve(); // handle buys one at a time so deposits don't race
 
 console.log(`watching ${POOL.toBase58()} on ${RPC_URL} | ratio ${LP_RATIO} | ${SEND ? "SENDING" : "dry-run"} | treasury ${treasury.toBase58()}`);
 
-connection.onLogs(POOL, ({ signature, err, logs }) => {
-  if (err || seen.has(signature)) return;
+// Live feed for speed; the poll below catches anything it misses (dropped socket, restart).
+connection.onLogs(POOL, ({ signature, err, logs }) => { if (!err) handle(signature, logs); });
+let polling = false; // one catch-up at a time
+const poll = async () => {
+  if (polling) return;
+  polling = true;
+  await catchUp().catch((e) => console.error("catch-up paused, resumes next poll:", e.message ?? e));
+  polling = false;
+};
+await poll();
+setInterval(poll, POLL_SECONDS * 1000);
+
+async function catchUp() {
+  if (!cursor) { // first run: start from now, don't replay the pool's history
+    cursor = (await connection.getSignaturesForAddress(POOL, { limit: 1 }))[0]?.signature;
+    return save();
+  }
+  const missed = [];
+  for (let before: string | undefined; ; ) { // newest first, paged back to the cursor
+    const page = await connection.getSignaturesForAddress(POOL, { until: cursor, before, limit: 1000 });
+    missed.push(...page);
+    if (page.length < 1000) break;
+    before = page[page.length - 1].signature;
+  }
+  const todo = missed.filter((s) => !s.err && !seen.has(s.signature)).length;
+  if (todo) console.log(`catch-up: ${todo} tx missed by the live feed`);
+  for (const s of missed.reverse()) { // oldest first; cursor moves per tx so a failure resumes here
+    if (!s.err && !seen.has(s.signature)) {
+      const tx = await connection.getTransaction(s.signature, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
+      if (tx?.meta?.logMessages) handle(s.signature, tx.meta.logMessages);
+      await new Promise((r) => setTimeout(r, 150)); // stay under public RPC rate limits
+    }
+    cursor = s.signature;
+    save();
+  }
+}
+
+function save() {
+  writeFileSync(STATE_FILE, JSON.stringify({ cursor, seen: [...seen].slice(-5000) }));
+}
+
+function handle(signature: string, logs: string[]) {
+  if (seen.has(signature)) return;
   seen.add(signature);
+  save();
   for (const ev of parser.parseLogs(logs)) {
     if (ev.name !== "buyEvent" && ev.name !== "BuyEvent") continue;
     const d = ev.data as any;
@@ -39,7 +86,7 @@ connection.onLogs(POOL, ({ signature, err, logs }) => {
     const quoteIn = new BN((d.quoteAmountIn ?? d.quote_amount_in).toString());
     queue = queue.then(() => addLiquidity(signature, quoteIn)).catch((e) => console.error(`  ${signature} failed:`, e.message ?? e));
   }
-});
+}
 
 async function addLiquidity(buySig: string, quoteIn: BN) {
   const quote = quoteIn.muln(LP_RATIO * 1e6).divn(1e6);
