@@ -68,6 +68,31 @@ POOL=DEVNET_POOL KEEPER_KEYPAIR=./test.keypair.json SEND=1 node index.ts
 Per buy, one transaction deposits `LP_RATIO × buy SOL` plus the matching token amount, then burns
 exactly the LP tokens it got. The keeper ignores its own transactions and handles buys one at a time.
 
+### Devnet test (not run yet)
+
+`keeper/devnet-test.ts` sets up a full test on devnet with throwaway wallets in `keeper/.devnet/` (gitignored).
+The sending path has not been tested end to end yet. Run this before any mainnet use.
+
+```bash
+cd keeper && node devnet-test.ts setup
+```
+
+`setup` prints the treasury address if it has no SOL. Devnet's RPC airdrop is closed, so fund it with
+2 devnet SOL at https://faucet.solana.com and run `setup` again. It creates a test token and a PumpSwap pool.
+Then, in one terminal:
+
+```bash
+cd keeper && POOL=$(cat .devnet/pool.txt) KEEPER_KEYPAIR=.devnet/treasury.json SEND=1 node index.ts
+```
+
+And in another:
+
+```bash
+cd keeper && node devnet-test.ts buy
+```
+
+The keeper should log `added + burned: <signature>`.
+
 ## Run the site locally
 
 ```bash
